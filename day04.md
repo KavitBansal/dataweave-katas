@@ -57,12 +57,47 @@ payload groupBy ($.customerId) mapObject ((value, key, index) ->
  (key): sum(flatten(value.lines) map ((v1)-> v1.quantity * v1.unitPrice))
 ),
 
-//distinctBy
-"uniqueSku":(flatten(payload.lines) distinctBy $.sku).sku,
+//distinctBy sku
+"uniqueSku": (flatten(payload.lines) distinctBy ((item, index) -> item.sku)) map $.sku,
 
-//distinctBy2
-//"customerSku": payload distinctBy ((item, index) -> item.customerId + item.lines map $.sku )
-}
+//distinctBy customer's orders
+"customerSku": flatten(payload map ($.lines map ((value)->
+    {
+        "customer": $.customerId,
+        "sku": value.sku
+    }))) distinctBy ((item, index) -> item.sku ),
+
+//orderBy biggest order first
+    "biggestOrder": (payload map ((order) ->
+    {
+    "orderId": order.orderId,
+    "total": sum(order.lines map ((value)-> value.quantity * value.unitPrice))
+    })) orderBy -($.total),
+
+//joinBy
+    "joinBy": payload[0].lines.sku joinBy  ", ",
+
+//splitBy
+    "splitBy":  (payload[0].lines.sku joinBy  ", ") splitBy  (" "),
+
+//zip
+    "zip": payload.orderId zip orderTotal,
+
+//summary using var, fun and do block
+
+    "order": sizeOf(payload),
+    "units" : sum(allLines.quantity),
+    "revenue": sum(allLines map ((order)-> lineTotal(order))),
+    "topsku":
+    do
+    {
+        var d= allLines groupBy ($.sku )
+        ---
+        (d pluck ((item, index)-> {
+            sku: index,
+            item: sum(item.quantity)
+        }) orderBy -($.item))[0].sku
+    }
 
 
 <!-- [
